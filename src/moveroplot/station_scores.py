@@ -102,7 +102,6 @@ def _initialize_plots(labels: list, scores: list, plot_setup: dict, topography=N
 
 
 def _add_plot_text(ax, data, score, ltr):
-    unit=data["header"]["Unit"][0]
     [subplot_title] = data["header"]["Model version"]
     ax.set_title(f"{subplot_title}: {score}, LT: {ltr}")
 
@@ -129,7 +128,7 @@ def _add_plot_text(ax, data, score, ltr):
     valid = row.dropna()
     # If all values are NaN, write custom text
     if valid.empty:
-        plt.text(
+        ax.text(
             0.5,
             -0.03,
             f"""{start_str} to {end_str} -No valid data""",  # noqa: E501
@@ -151,9 +150,10 @@ def _add_plot_text(ax, data, score, ltr):
     elif any(score.startswith(p) for p in unit_number_scores):
         unit_suffix = " (Number)"
     else:
+        unit = data["header"]["Unit"][0]
         unit_suffix = f" {unit}"
 
-    plt.text(
+    ax.text(
         0.5,
         -0.03,
         f"{start_str} to {end_str} "
@@ -189,28 +189,29 @@ def _plot_and_save_scores(
             )
             for idx, score in enumerate(scores):
                 filename += f"_{score}"
-                for model_idx, data in enumerate(models_data.values()):
+                for model_idx, (model, data) in enumerate(models_data.items()):
                     ax = subplot_axes[idx][model_idx]
                     ax.get_yaxis().get_major_formatter().set_useOffset(False)
+                    _add_plot_text(ax, data, score, ltr)
+                    df = data["df"]
+                    if score not in df.index or df.loc[score].isna().all():
+                        print(f"No valid data for {parameter}, {model}, {score}, LT: {ltr}")
+                        continue
                     _add_datapoints(
                         fig=fig,
-                        data=data["df"],
+                        data=df,
                         score=score,
                         ax=ax,
                         unit=data["header"]["Unit"][0],
                         param=data["header"]["Parameter"],
                     )
 
-                    _add_plot_text(ax, data, score, ltr)
-
             fig.suptitle(
                 sup_title,
                 horizontalalignment="center",
                 verticalalignment="top",
-                fontdict={
-                    "size": 6,
-                    "color": "k",
-                },
+                fontsize=6,
+                color="k",
                 bbox={"facecolor": "none", "edgecolor": "grey"},
             )
             fig.savefig(f"{output_dir}/{filename}.png")
